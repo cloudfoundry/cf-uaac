@@ -14,6 +14,7 @@
 require 'uaa/cli/base'
 require 'uaa/cli/config'
 require 'uaa'
+require 'uaa/cli/http_cookie_support'
 
 module CF::UAA
 
