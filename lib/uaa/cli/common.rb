@@ -165,7 +165,8 @@ class MiscCli < CommonCli
   end
 
   def normalize_url(url, scheme = nil)
-    url = url.strip.gsub(/\/*$/, "")
+    # Match only at the start of a slash run to avoid quadratic backtracking.
+    url = url.strip.sub(/(?<!\/)\/+\z/, "")
     raise ArgumentError, "invalid whitespace in target url" if url =~ /\s/
     unless url =~ /^https?:\/\//
       return unless scheme
