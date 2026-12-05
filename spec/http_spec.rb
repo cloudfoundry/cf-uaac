@@ -15,6 +15,7 @@ require 'spec_helper'
 require 'fiber'
 require 'net/http'
 require 'uaa/http'
+require 'uaa/cli/http_cookie_support'
 require 'uaa/cli/version'
 require 'uaa/stub/server'
 
@@ -23,6 +24,18 @@ module CF::UAA
 class StubHttp < Stub::Base
   route(:get, '/') { reply_in_kind "welcome to stub http, version #{CLI_VERSION}" }
   route( :get, '/bad') { reply.headers[:location] = ":;+)(\/"; reply_in_kind(3, "bad http status code") }
+  route(:get, '/cookie') do
+    reply.set_cookie('uaac_session', 'test-session',
+      'Path' => '/', 'Max-Age' => 86400, 'SameSite' => 'Lax', 'HttpOnly' => nil)
+    reply_in_kind "cookie set"
+  end
+  route(:get, '/expire-cookie') do
+    reply.set_cookie('uaac_session', 'test-session',
+      'Path' => '/', 'Max-Age' => 0, 'Expires' => (Time.now + 86400).httpdate,
+      'SameSite' => 'Lax')
+    reply_in_kind "cookie expired"
+  end
+  route(:get, '/cookies') { reply_in_kind(request.headers['cookie'] || '') }
 end
 
 class HttpClient
@@ -73,6 +86,49 @@ describe Http do
     }.resume
     result[0].should == 200
     result[1].should match /welcome to stub http/
+  end
+
+  context "with modern cookie attributes" do
+    before do @cookie_client = HttpClient.new end
+
+    it "accepts Max-Age and SameSite without warnings" do
+      expect {
+        status, body, headers = @cookie_client.get(@stub_http.url, '/cookie')
+        status.should == 200
+        body.should include 'cookie set'
+        headers['set-cookie'].should include 'Max-Age=86400', 'SameSite=Lax'
+      }.not_to output.to_stderr
+    end
+
+    it "preserves cookies for subsequent requests" do
+      expect {
+        @cookie_client.get(@stub_http.url, '/cookie')
+        status, body, _ = @cookie_client.get(@stub_http.url, '/cookies')
+        status.should == 200
+        body.should include 'uaac_session=test-session'
+        body.should_not include 'Max-Age', 'SameSite'
+      }.not_to output.to_stderr
+    end
+
+    it "honors Max-Age expiration even when Expires is in the future" do
+      @cookie_client.get(@stub_http.url, '/cookie')
+      @cookie_client.get(@stub_http.url, '/expire-cookie')
+      status, body, _ = @cookie_client.get(@stub_http.url, '/cookies')
+      status.should == 200
+      body.should_not include 'uaac_session'
+    end
+
+    it "respects cookie domain, path, and secure restrictions" do
+      uri = URI.parse(@stub_http.url)
+      secure_uri = URI.parse(@stub_http.url.sub('http:', 'https:') + '/protected')
+      manager = @cookie_client.send(:http_request, uri).cookie_manager
+      manager.parse('restricted_session=test-session; Path=/protected; Secure; Max-Age=86400; SameSite=None', secure_uri)
+
+      manager.cookie_value(secure_uri).should == 'restricted_session=test-session'
+      manager.cookie_value(URI.join(uri, '/protected')).should be_nil
+      manager.cookie_value(URI.join(secure_uri, '/other')).should be_nil
+      manager.cookie_value(URI.parse('https://example.com/protected')).should be_nil
+    end
   end
 
   shared_examples_for "http client" do
