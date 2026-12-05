@@ -33,6 +33,7 @@ Gem::Specification.new do |s|
 
   # dependencies
   s.add_runtime_dependency 'cf-uaa-lib', '~> 4.0.11'
+  s.add_runtime_dependency 'http-cookie', '~> 1.0'
   s.add_development_dependency 'rake', '~> 13.0'
   s.add_development_dependency 'rspec', '~> 3.12'
   s.add_development_dependency 'simplecov', '~> 1.3.0'
