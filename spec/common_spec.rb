@@ -101,6 +101,18 @@ describe CommonCli do
       cli.normalize_url("example.com/uaa///").should be_nil
     end
 
+    it "returns nil for empty or slash-only input without a default scheme" do
+      ["", " \t\r\n", "/", "/" * 100_000].each do |url|
+        cli.normalize_url(url).should be_nil
+      end
+    end
+
+    it "does not modify the input" do
+      url = "https://example.com/uaa///".freeze
+      cli.normalize_url(url).should == :"https://example.com/uaa"
+      url.should == "https://example.com/uaa///"
+    end
+
     it "rejects whitespace inside a URL" do
       expect { cli.normalize_url("https://example.com/uaa\n/path") }.
         to raise_error(ArgumentError, "invalid whitespace in target url")
@@ -113,6 +125,11 @@ describe CommonCli do
     it "preserves a long slash run followed by a non-slash" do
       url = "https://example.com/uaa" + "/" * 100_000 + "path"
       cli.normalize_url(url).should == url.to_sym
+    end
+
+    it "strips a long trailing slash run while preserving a long internal run" do
+      url = "https://example.com/uaa" + "/" * 100_000 + "path"
+      cli.normalize_url(url + "/" * 100_000).should == url.to_sym
     end
   end
 
