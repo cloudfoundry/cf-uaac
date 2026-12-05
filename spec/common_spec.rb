@@ -77,6 +77,62 @@ describe CommonCli do
     Config.yaml.should_not include "https://example.com/uaa/"
   end
 
+  describe "URL normalization" do
+    let(:cli) { MiscCli.new(Cli) }
+
+    it "strips surrounding whitespace and all trailing slashes" do
+      cli.normalize_url(" \thttps://EXAMPLE.com/uaa///\r\n").should == :"https://example.com/uaa"
+    end
+
+    it "preserves a URL without trailing slashes" do
+      cli.normalize_url("https://example.com/uaa").should == :"https://example.com/uaa"
+    end
+
+    it "strips trailing slashes from a host without a path" do
+      cli.normalize_url("https://example.com///").should == :"https://example.com"
+    end
+
+    it "preserves internal slashes" do
+      cli.normalize_url("https://example.com/uaa//path///").should == :"https://example.com/uaa//path"
+    end
+
+    it "uses the default scheme for an unqualified URL" do
+      cli.normalize_url("example.com/uaa///", "https").should == :"https://example.com/uaa"
+      cli.normalize_url("example.com/uaa///").should be_nil
+    end
+
+    it "returns nil for empty or slash-only input without a default scheme" do
+      ["", " \t\r\n", "/", "/" * 100_000].each do |url|
+        cli.normalize_url(url).should be_nil
+      end
+    end
+
+    it "does not modify the input" do
+      url = "https://example.com/uaa///".freeze
+      cli.normalize_url(url).should == :"https://example.com/uaa"
+      url.should == "https://example.com/uaa///"
+    end
+
+    it "rejects whitespace inside a URL" do
+      expect { cli.normalize_url("https://example.com/uaa\n/path") }.
+        to raise_error(ArgumentError, "invalid whitespace in target url")
+    end
+
+    it "strips a long run of trailing slashes" do
+      cli.normalize_url("https://example.com/uaa" + "/" * 100_000).should == :"https://example.com/uaa"
+    end
+
+    it "preserves a long slash run followed by a non-slash" do
+      url = "https://example.com/uaa" + "/" * 100_000 + "path"
+      cli.normalize_url(url).should == url.to_sym
+    end
+
+    it "strips a long trailing slash run while preserving a long internal run" do
+      url = "https://example.com/uaa" + "/" * 100_000 + "path"
+      cli.normalize_url(url + "/" * 100_000).should == url.to_sym
+    end
+  end
+
   it "sets multiple targets to be forced qualified in config and targets output" do
     Cli.run("target example.com --force")
     Cli.run("target example2.com --force")
