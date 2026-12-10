@@ -45,18 +45,21 @@ module CF::UAA
       )
     end
 
-    it 'prints the last value once when curling the clients endpoint' do
-      response = Net::HTTPOK.new('1.1', '200', 'OK')
-      response['Content-Type'] = 'application/json'
-      allow(response).to receive(:body).and_return(response_body)
-      http = instance_double(Net::HTTP, :request => response, :use_ssl= => true)
-      allow(Net::HTTP).to receive(:new).with('uaa.example.test', 443).and_return(http)
+    ['curl -b /oauth/clients', 'curl -X Get -b /oauth/clients'].each do |command|
+      it "prints the last value once for #{command}" do
+        response = Net::HTTPOK.new('1.1', '200', 'OK')
+        response['Content-Type'] = 'application/json'
+        allow(response).to receive(:body).and_return(response_body)
+        http = instance_double(Net::HTTP, :request => response, :use_ssl= => true)
+        allow(Net::HTTP).to receive(:new).with('uaa.example.test', 443).and_return(http)
 
-      result = Cli.run('curl -b /oauth/clients')
-      expect(result).to be_truthy, Cli.output.string
-      expect(JSON.parse(Cli.output.string).fetch('resources')).to eq(
-        [{'client_id' => 'identity', 'resource_ids' => 'none', 'autoapprove' => false}]
-      )
+        result = Cli.run(command)
+        expect(result).to be_truthy, Cli.output.string
+        expect(JSON.parse(Cli.output.string).fetch('resources')).to eq(
+          [{'client_id' => 'identity', 'resource_ids' => 'none', 'autoapprove' => false}]
+        )
+      end
     end
+
   end
 end
