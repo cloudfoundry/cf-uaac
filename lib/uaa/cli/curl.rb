@@ -38,7 +38,7 @@ module CF::UAA
       print_request(opts[:request], uri, opts[:data], opts[:header], opts[:bodyonly])
       response = make_request(uri, opts)
       # Older UAA versions can emit duplicate fields when listing clients.
-      json_options = opts[:request] == 'GET' && uri.path.match?(%r{/oauth/clients/?\z}) ?
+      json_options = opts[:request].casecmp?('GET') && uri.path.match?(%r{/oauth/clients/?\z}) ?
         {allow_duplicate_key: true} : {}
       print_response(response, opts[:bodyonly], **json_options)
     end
