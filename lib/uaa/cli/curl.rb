@@ -37,7 +37,10 @@ module CF::UAA
       opts[:request] ||= "GET"
       print_request(opts[:request], uri, opts[:data], opts[:header], opts[:bodyonly])
       response = make_request(uri, opts)
-      print_response(response, opts[:bodyonly])
+      # Older UAA versions can emit duplicate fields when listing clients.
+      json_options = opts[:request].casecmp?('GET') && uri.path.match?(%r{/oauth/clients/?\z}) ?
+        {allow_duplicate_key: true} : {}
+      print_response(response, opts[:bodyonly], **json_options)
     end
 
     def parse_uri(path)
@@ -81,7 +84,7 @@ module CF::UAA
       http.request(req, options[:data])
     end
 
-    def print_response(response, bodyonly)
+    def print_response(response, bodyonly, **json_options)
       say_it("#{response.code} #{response.message}", bodyonly)
       say_it("RESPONSE HEADERS:", bodyonly)
       response.each_capitalized do |key, value|
@@ -90,7 +93,7 @@ module CF::UAA
 
       say_it("RESPONSE BODY:", bodyonly)
       if !response['Content-Type'].nil? && response['Content-Type'].include?('application/json')
-        parsed = JSON.parse(response.body)
+        parsed = JSON.parse(response.body, **json_options)
         formatted = JSON.pretty_generate(parsed)
         say(formatted)
       else
