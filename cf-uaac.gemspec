@@ -32,7 +32,7 @@ Gem::Specification.new do |s|
   s.require_paths = ['lib']
 
   # dependencies
-  s.add_runtime_dependency 'cf-uaa-lib', '~> 4.0.11'
+  s.add_runtime_dependency 'cf-uaa-lib', '~> 4.0.12'
   s.add_runtime_dependency 'http-cookie', '~> 1.0'
   s.add_development_dependency 'rake', '~> 13.0'
   s.add_development_dependency 'rspec', '~> 3.12'
